@@ -1,6 +1,6 @@
 ---
-title: "phpserialize-labs第1到6关"
-description: "phpserialize-labs第一到六关解析"
+title: "phpserialize-labs第1到8关"
+description: "phpserialize-labs第一到八关解析"
 pubDate: 2026-11-26T20:54
 tags: [php反序列化, 序列化]
 ---
@@ -330,6 +330,7 @@ echo urlencode(serialize($obj));
 ?>
 ```
 然后就好了,构造的内容跟上面"private_key"的~~一模一样!!~~(呃呃,不太一样,这是url编码之后的结果)
+
 ---
 ## le7
 前端提示如下:
@@ -378,7 +379,9 @@ print(res.text)
 </code>
 ```
 `HelloCTF{1n3tanti4tion&3er1alizati0n!}`中间的amp;删掉,这是html中的东西
+
 ---
+
 ## le8
 下面是题目之前的提示部分,这串代码是这样的,先创建了两个全局变量(其实不用过globle声明的,globle声明用在函数(或者类的方法内部)), 然后在类的方法中调用全局参数,进行计数  
 这里面出现了两个魔术方法,一个是构造函数__construct,一个是析构函数__destruct,前者在类的实例化时候自动运行,后者在销毁时运行  
