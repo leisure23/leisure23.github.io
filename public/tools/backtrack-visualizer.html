@@ -7,6 +7,8 @@
   :root { color-scheme:light; --ink:#1f2933; --muted:#64748b; --line:#d8dee8; --bg:#f6f7f9;
           --acc:#2c5c97; --ok:#047857; --bad:#9f1239; --mono:Consolas,"Liberation Mono",monospace; }
   * { box-sizing:border-box; }
+  /* 整体等比放大一档（字号、间距、控件一起变大）；不支持的浏览器会退回原始大小 */
+  html { zoom: 1.16; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif; font-size:14px; }
   header { background:#222831; color:#fff; padding:12px 20px; }
   header h1 { font-size:16px; margin:0 0 2px; }
@@ -15,7 +17,7 @@
   header .back { display:inline-block; margin-bottom:8px; font-size:12px; color:#9fb3c8;
                  text-decoration:none; border:1px solid #3b4653; border-radius:999px; padding:3px 10px; }
   header .back:hover { color:#fff; border-color:#9fb3c8; }
-  main { padding:16px 20px 40px; max-width:1300px; }
+  main { padding:18px 24px 48px; max-width:1800px; margin-inline:auto; }
   .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; }
   label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
   input[type=text], textarea { width:100%; font-family:var(--mono); font-size:13px; border:1px solid var(--line);
@@ -26,6 +28,9 @@
   button { border:0; background:#e2e8f0; color:#1f2933; border-radius:6px; padding:7px 12px; font:inherit;
            font-weight:700; cursor:pointer; }
   button.act { background:var(--acc); color:#fff; }
+  /* 播放键：用主题蓝，比其它控制键更显眼 */
+  #play { background:var(--acc); color:#fff; }
+  #play:hover { background:#20496f; }
   button:disabled { opacity:.45; cursor:default; }
   .cols { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:12px; align-items:start; }
   @media (max-width:1000px){ .cols { grid-template-columns:1fr; } }
