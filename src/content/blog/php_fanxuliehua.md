@@ -5,8 +5,6 @@ pubDate: 2026-11-26T20:54
 tags: [php反序列化, 序列化]
 ---
 
-# phpserialize-labs第一到六关
----
 ## le1
 前端提示如下:
 ```php
@@ -378,6 +376,7 @@ print(res.text)
 </span>
 </code>
 ```
+
 `HelloCTF{1n3tanti4tion&3er1alizati0n!}`中间的amp;删掉,这是html中的东西
 
 ---

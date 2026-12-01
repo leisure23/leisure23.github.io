@@ -689,6 +689,11 @@ main {
   }
 }
 
+/* 小工具列表（没有黑条，自己留白） */
+.tools-list {
+  padding-block: 8px 64px;
+}
+
 @media (max-width: 960px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);

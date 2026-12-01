@@ -1,0 +1,52 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageSearch from '../../components/PageSearch.astro';
+import { withBase } from '../../lib/url';
+
+/**
+ * 小工具列表。加一个新工具：
+ *   1. 把 html 文件放进 public/tools/
+ *   2. 在下面数组里加一条
+ */
+const tools = [
+  {
+    title: '回溯可视化',
+    en: 'Regex Backtrack Visualizer',
+    desc: '自己写的一个小型正则引擎，把「试 → 失败 → 退回」的每一步都记下来，可以单步播放、拖动进度条。',
+    href: 'tools/backtrack-visualizer.html',
+    kind: '正则',
+  },
+];
+---
+
+<BaseLayout title="小工具" description="自己写的一些小工具，点开就能用。">
+  <div class="wrap">
+    <div class="page-head page-head--row">
+      <div>
+        <p class="eyebrow">Tools</p>
+        <h1>小工具</h1>
+        <p class="sub">都是纯前端的小东西，点开直接在浏览器里跑，不用安装。</p>
+      </div>
+      <PageSearch />
+    </div>
+
+    <div class="tools-list">
+      <div class="section-head"><span>All Tools</span><span>{String(tools.length).padStart(2, '0')} Total</span></div>
+
+      {tools.map((tool, index) => (
+        <div class="row">
+          <span class="n">{String(index + 1).padStart(2, '0')}</span>
+          <div>
+            <h3>
+              <a href={withBase(tool.href)} style="display: inline-block; transform-origin: left center;">
+                <span class="row-title">{tool.title}</span>
+              </a>
+            </h3>
+            <p class="row-sub">{tool.desc}</p>
+          </div>
+          <span class="cat">{tool.kind}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+</BaseLayout>

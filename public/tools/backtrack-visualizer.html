@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>回溯可视化 · Regex Backtrack Visualizer</title>
+<style>
+  :root { color-scheme:light; --ink:#1f2933; --muted:#64748b; --line:#d8dee8; --bg:#f6f7f9;
+          --acc:#2c5c97; --ok:#047857; --bad:#9f1239; --mono:Consolas,"Liberation Mono",monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif; font-size:14px; }
+  header { background:#222831; color:#fff; padding:12px 20px; }
+  header h1 { font-size:16px; margin:0 0 2px; }
+  header .tag { font-size:12px; color:#9fb3c8; }
+  /* 返回博客「小工具」专栏 */
+  header .back { display:inline-block; margin-bottom:8px; font-size:12px; color:#9fb3c8;
+                 text-decoration:none; border:1px solid #3b4653; border-radius:999px; padding:3px 10px; }
+  header .back:hover { color:#fff; border-color:#9fb3c8; }
+  main { padding:16px 20px 40px; max-width:1300px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+  input[type=text], textarea { width:100%; font-family:var(--mono); font-size:13px; border:1px solid var(--line);
+        border-radius:6px; padding:8px 10px; }
+  textarea { min-height:90px; resize:vertical; line-height:1.6; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  .row label.fl { display:inline-flex; gap:5px; align-items:center; margin:0; font-size:13px; color:var(--ink); }
+  button { border:0; background:#e2e8f0; color:#1f2933; border-radius:6px; padding:7px 12px; font:inherit;
+           font-weight:700; cursor:pointer; }
+  button.act { background:var(--acc); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:12px; align-items:start; }
+  @media (max-width:1000px){ .cols { grid-template-columns:1fr; } }
+  .code { font-family:var(--mono); font-size:14px; line-height:2.1; white-space:pre-wrap; word-break:break-all;
+          background:#fcfcfd; border:1px solid var(--line); border-radius:6px; padding:10px; }
+  .code span { border-radius:3px; }
+  .cur-pat { background:#fde68a; outline:1px solid #f59e0b; }
+  .cur-txt { background:#bfdbfe; outline:1px solid #3b82f6; }
+  .hit { background:#bbf7d0; }
+  .dim { color:#9aa5b1; }
+  .caret { background:#f472b6; color:#fff; }
+  #steps { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+  #steps table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  #steps th, #steps td { text-align:left; padding:5px 8px; border-bottom:1px solid #eef1f5; vertical-align:top; }
+  #steps th { position:sticky; top:0; background:#fafbfc; color:var(--muted); font-weight:600; z-index:1; }
+  #steps tr.sel td { background:#eff6ff; }
+  #steps tr:hover td { background:#f8fafc; cursor:pointer; }
+  .k-try  { color:#334155; } .k-ok { color:var(--ok); font-weight:700; } .k-fail { color:var(--bad); font-weight:700; }
+  .k-back { color:#b45309; font-weight:700; } .k-quant { color:#6d28d9; } .k-group { color:#0f766e; }
+  .k-done { color:var(--acc); font-weight:700; }
+  .stat { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; }
+  .stat b { font-family:var(--mono); }
+  .bad { color:var(--bad); font-weight:700; } .ok { color:var(--ok); font-weight:700; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  input[type=range] { flex:1; min-width:160px; }
+  .note { font-size:12px; color:var(--muted); line-height:1.7; }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="./">← 返回博客小工具</a>
+  <h1>回溯可视化</h1>
+  <span class="tag">自己实现的一个小型回溯引擎，逐步记录"试 → 失败 → 退回"。支持 . * + ? {n,m} 组 命名组 非捕获组 | ^ $ 字符类 断言 先行断言</span>
+</header>
+
+<main>
+  <div class="panel">
+    <label>正则（不带两侧斜杠）</label>
+    <input type="text" id="pattern" spellcheck="false" autocomplete="off">
+    <div class="row">
+      <label class="fl"><input type="checkbox" id="f-i"> i 忽略大小写</label>
+      <label class="fl"><input type="checkbox" id="f-s"> s 点匹配换行</label>
+      <label class="fl"><input type="checkbox" id="f-m"> m 多行</label>
+      <button class="act" id="run">开始调试</button>
+      <span class="muted small">换一种分词看看：</span>
+      <button data-ex="a*b">a*b</button>
+      <button data-ex="a+?b">a+?b</button>
+      <button data-ex="(a|ab)c">(a|ab)c</button>
+      <button data-ex="[^<]*?&lt;/b&gt;">[^<]*?&lt;/b&gt;</button>
+      <button data-ex="(a+)+$">(a+)+$</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <label>测试文本</label>
+    <textarea id="text" spellcheck="false"></textarea>
+  </div>
+
+  <div class="panel">
+    <div class="stat" id="stat"></div>
+  </div>
+
+  <div class="panel">
+    <div class="bar" style="margin-bottom:10px">
+      <button id="first">⏮ 开头</button>
+      <button id="prev">◀ 上一步</button>
+      <button id="next">下一步 ▶</button>
+      <button id="last">末尾 ⏭</button>
+      <button id="play">▶ 播放</button>
+      <input type="range" id="seek" min="0" max="0" value="0">
+      <span id="pos" class="mono small muted">0 / 0</span>
+    </div>
+    <div class="cols">
+      <div>
+        <label>测试文本（蓝色 = 当前正在看的位置，绿色 = 已确认匹配）</label>
+        <div class="code" id="textView"></div>
+        <label style="margin-top:12px">正则（黄色 = 当前正在尝试的那一段）</label>
+        <div class="code" id="patView"></div>
+        <div class="note" id="stepDesc" style="margin-top:10px"></div>
+      </div>
+      <div>
+        <label>步骤</label>
+        <div id="steps">
+          <table><thead><tr><th>#</th><th>位置</th><th>动作</th></tr></thead><tbody id="stepRows"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel note">
+    <b>怎么读这张图：</b>引擎从文本第 0 个字符开始试。黄色框是模式里正在处理的那一段，蓝底是文本上正在看的位置。
+    量词（<code>* + ? {n,m}</code>）默认<b>贪婪</b>——先把能吃的全吃掉，然后从最后一个开始往回退，退到能让后面接上为止；
+    加 <code>?</code> 变<b>懒惰</b>——先不吃，接不上再多吃一个。橙色行就是"退回去"的那一步，它解释了为什么有些正则"看起来能匹配却匹配不上"，以及为什么 <code>(a+)+$</code> 这种写法会爆。
+  </div>
+</main>
+
+<script>
+/* ============================================================
+   引擎：解析 → CPS 匹配 → 全程记录步骤
+   纯函数区，可单独在 node 里测试
+   ============================================================ */
+/*ENGINE-START*/
+const LIMIT = 20000;
+
+function parsePattern(src) {
+  let i = 0, gcount = 0;
+  const err = msg => { throw new Error(msg + "（第 " + i + " 个字符附近）"); };
+
+  function parseAlt() {
+    const start = i;
+    const branches = [parseSeq()];
+    while (src[i] === "|") { i++; branches.push(parseSeq()); }
+    return branches.length === 1 ? branches[0] : { t: "alt", branches, start, end: i };
+  }
+
+  function parseSeq() {
+    const start = i;
+    const items = [];
+    while (i < src.length && src[i] !== "|" && src[i] !== ")") {
+      const atom = parseAtom();
+      if (!atom) break;
+      items.push(parseQuant(atom));
+    }
+    return { t: "seq", items, start, end: i };
+  }
+
+  function parseQuant(atom) {
+    let min = 1, max = 1, isQ = false;
+    const c = src[i];
+    if (c === "*") { min = 0; max = Infinity; i++; isQ = true; }
+    else if (c === "+") { min = 1; max = Infinity; i++; isQ = true; }
+    else if (c === "?") { min = 0; max = 1; i++; isQ = true; }
+    else if (c === "{") {
+      const m = /^\{(\d+)(,(\d*))?\}/.exec(src.slice(i));
+      if (m) {
+        min = +m[1];
+        max = m[2] ? (m[3] === "" ? Infinity : +m[3]) : +m[1];
+        i += m[0].length; isQ = true;
+      }
+    }
+    if (!isQ) return atom;
+    let lazy = false;
+    if (src[i] === "?") { lazy = true; i++; }
+    return { t: "quant", child: atom, min, max, lazy, start: atom.start, end: i };
+  }
+
+  function parseClass() {
+    const start = i;
+    i++; // [
+    let neg = false;
+    if (src[i] === "^") { neg = true; i++; }
+    const ranges = [];
+    const sets = [];
+    while (i < src.length && src[i] !== "]") {
+      if (src[i] === "\\") {
+        const e = readEscape();
+        if (e.set) sets.push(e.set); else ranges.push([e.ch, e.ch]);
+        continue;
+      }
+      const lo = src[i];
+      if (src[i + 1] === "-" && src[i + 2] !== "]" && src[i + 2] !== undefined) {
+        ranges.push([lo, src[i + 2]]); i += 3;
+      } else { ranges.push([lo, lo]); i++; }
+    }
+    if (src[i] !== "]") err("字符类没有闭合的 ]");
+    i++;
+    return { t: "class", neg, ranges, sets, start, end: i };
+  }
+
+  const SETS = {
+    d: ch => ch >= "0" && ch <= "9",
+    D: ch => !(ch >= "0" && ch <= "9"),
+    w: ch => /[A-Za-z0-9_]/.test(ch),
+    W: ch => !/[A-Za-z0-9_]/.test(ch),
+    s: ch => /\s/.test(ch),
+    S: ch => !/\s/.test(ch),
+  };
+
+  function readEscape() {
+    i++; // backslash
+    const c = src[i];
+    const simple = { n: "\n", t: "\t", r: "\r", f: "\f", v: "\v", "0": "\0" };
+    if (SETS[c]) { i++; return { set: { name: c, fn: SETS[c] } }; }
+    if (simple[c] !== undefined) { i++; return { ch: simple[c] }; }
+    if (c === "b" || c === "B") { i++; return { boundary: c }; }
+    if (c === "x") { const m = /^x([0-9a-fA-F]{2})/.exec(src.slice(i)); if (!m) err("\\x 需要两位十六进制"); i += 3; return { ch: String.fromCharCode(parseInt(m[1], 16)) }; }
+    if (c === "u") { const m = /^u([0-9a-fA-F]{4})/.exec(src.slice(i)); if (!m) err("\\u 需要四位十六进制"); i += 5; return { ch: String.fromCharCode(parseInt(m[1], 16)) }; }
+    if (c >= "1" && c <= "9") err("暂不支持反向引用 \\" + c);
+    i++;
+    return { ch: c };
+  }
+
+  function parseAtom() {
+    const start = i;
+    const c = src[i];
+    if (c === undefined) return null;
+
+    if (c === "(") {
+      i++;
+      let kind = "group", name = null;
+      if (src.startsWith("?:", i)) { kind = "nc"; i += 2; }
+      else if (src.startsWith("?<=", i)) { kind = "lookbehind"; i += 3; }
+      else if (src.startsWith("?<!", i)) { kind = "lookbehind"; i += 3; }
+      else if (src.startsWith("?=", i)) { kind = "look"; i += 2; }
+      else if (src.startsWith("?!", i)) { kind = "look"; i += 2; }
+      else if (src.startsWith("?P<", i)) { const m = /^\?P<(\w+)>/.exec(src.slice(i)); name = m[1]; i += m[0].length; }
+      else if (src.startsWith("?<", i)) { const m = /^\?<(\w+)>/.exec(src.slice(i)); name = m[1]; i += m[0].length; }
+      const negLook = src.slice(start, i).startsWith("(?!");
+      const child = parseAlt();
+      if (src[i] !== ")") err("分组没有闭合的 )");
+      i++;
+      if (kind === "lookbehind") err("暂不支持后行断言 (?<=…) / (?<!…)");
+      const idx = kind === "group" ? ++gcount : 0;
+      return { t: "group", kind, idx, name, child, neg: negLook, start, end: i };
+    }
+    if (c === "[") return parseClass();
+    if (c === ".") { i++; return { t: "any", start, end: i }; }
+    if (c === "^") { i++; return { t: "assert", kind: "^", start, end: i }; }
+    if (c === "$") { i++; return { t: "assert", kind: "$", start, end: i }; }
+    if (c === "\\") {
+      const s0 = i;
+      const e = readEscape();
+      if (e.boundary) return { t: "assert", kind: e.boundary, start: s0, end: i };
+      if (e.set) return { t: "class", neg: false, ranges: [], sets: [e.set], start: s0, end: i };
+      return { t: "char", ch: e.ch, start: s0, end: i };
+    }
+    if (c === ")" || c === "|") return null;
+    if (c === "*" || c === "+" || c === "?") err("量词前面没有可重复的东西");
+    i++;
+    return { t: "char", ch: c, start, end: i };
+  }
+
+  const ast = parseAlt();
+  if (i < src.length) err("多余的字符 " + JSON.stringify(src[i]));
+  return ast;
+}
+
+function makeMatcher(text, opts) {
+  const T = text;
+  const ic = !!opts.ignoreCase, dotAll = !!opts.dotAll, multi = !!opts.multiline;
+  const steps = [];
+  const caps = [];
+  let backtracks = 0, overflow = false;
+
+  function rec(step) {
+    if (steps.length >= LIMIT) { overflow = true; throw { __overflow: true }; }
+    if (step.kind === "back") backtracks++;
+    steps.push(step);
+  }
+  const sub = (n, s, e) => T.slice(s, e);
+
+  function nodeLabel(n) {
+    switch (n.t) {
+      case "char": return JSON.stringify(n.ch);
+      case "any": return ".";
+      case "class": return sub(n, n.start, n.end);
+      case "assert": return n.kind;
+      case "group": return n.kind === "nc" ? "(?:…)" : (n.name ? "(?<" + n.name + ">" : "(…)");
+      case "quant": return "量词 " + sub(n, n.start, n.end).replace(/^.*?([*+?]|\{\d+(,\d*)?\})\??$/, "$1");
+      default: return n.t;
+    }
+  }
+
+  function m(node, pos, k) {
+    switch (node.t) {
+      case "char": {
+        rec({ i: node.start, end: node.end, j: pos, kind: "try", msg: "试 " + JSON.stringify(node.ch) + " @ " + pos });
+        const ok = pos < T.length && (ic
+          ? T[pos].toLowerCase() === node.ch.toLowerCase()
+          : T[pos] === node.ch);
+        if (ok) {
+          rec({ i: node.start, end: node.end, j: pos, kind: "ok", msg: JSON.stringify(node.ch) + " 命中 → 位置 " + (pos + 1) });
+          const r = k(pos + 1);
+          if (r) return true;
+          rec({ i: node.start, end: node.end, j: pos, kind: "back", msg: "后面接不上，退回位置 " + pos });
+          return false;
+        }
+        rec({ i: node.start, end: node.end, j: pos, kind: "fail", msg: "字符不符，失败" });
+        return false;
+      }
+
+      case "any": {
+        const ok = pos < T.length && (dotAll || T[pos] !== "\n");
+        rec({ i: node.start, end: node.end, j: pos, kind: ok ? "ok" : "fail", msg: ". " + (ok ? "吃掉 " + JSON.stringify(T[pos]) : "没字符可吃") });
+        if (!ok) return false;
+        if (k(pos + 1)) return true;
+        rec({ i: node.start, end: node.end, j: pos, kind: "back", msg: "退回位置 " + pos });
+        return false;
+      }
+
+      case "class": {
+        const ch = pos < T.length ? T[pos] : "";
+        let hit = false;
+        if (ch) {
+          if (node.sets.some(s => s.fn(ch))) hit = true;
+          if (!hit && node.ranges.some(([lo, hi]) => ch >= lo && ch <= hi)) hit = true;
+          if (node.neg) hit = !hit;
+        }
+        rec({ i: node.start, end: node.end, j: pos,
+              kind: hit ? "ok" : "fail",
+              msg: nodeLabel(node) + (hit ? " 吃掉 " + JSON.stringify(ch) : " 不匹配 " + JSON.stringify(ch || "末尾")) });
+        if (!hit) return false;
+        if (k(pos + 1)) return true;
+        rec({ i: node.start, end: node.end, j: pos, kind: "back", msg: "退回位置 " + pos });
+        return false;
+      }
+
+      case "assert": {
+        let ok;
+        if (node.kind === "^") ok = pos === 0 || (multi && T[pos - 1] === "\n");
+        else if (node.kind === "$") ok = pos === T.length || (multi && T[pos] === "\n");
+        else {
+          const isWord = c => /[A-Za-z0-9_]/.test(c);
+          const before = pos > 0 && isWord(T[pos - 1]);
+          const after = pos < T.length && isWord(T[pos]);
+          const boundary = before !== after;
+          ok = node.kind === "b" ? boundary : !boundary;
+        }
+        rec({ i: node.start, end: node.end, j: pos, kind: ok ? "ok" : "fail",
+              msg: node.kind + (ok ? " 成立" : " 不成立") + "（零宽，不移动位置）" });
+        return ok ? k(pos) : false;
+      }
+
+      case "seq": {
+        const items = node.items;
+        const go = (idx, p) => {
+          if (idx === items.length) return k(p);
+          return m(items[idx], p, q => go(idx + 1, q));
+        };
+        return go(0, pos);
+      }
+
+      case "alt": {
+        for (const br of node.branches) {
+          const savedCaps = caps.slice();
+          rec({ i: br.start, end: br.end, j: pos, kind: "try", msg: "试分支 " + sub(br, br.start, br.end) });
+          if (m(br, pos, k)) return true;
+          caps.length = 0; caps.push(...savedCaps);
+          rec({ i: br.start, end: br.end, j: pos, kind: "back", msg: "分支失败，换下一个分支" });
+        }
+        return false;
+      }
+
+      case "group": {
+        if (node.kind === "look") {
+          const savedCaps = caps.slice();
+          const hit = m(node.child, pos, () => true);
+          caps.length = 0; caps.push(...savedCaps);
+          const ok = node.neg ? !hit : hit;
+          rec({ i: node.start, end: node.end, j: pos, kind: ok ? "ok" : "fail",
+                msg: (node.neg ? "负向先行断言 " : "先行断言 ") + (ok ? "成立" : "不成立") + "（零宽）" });
+          return ok ? k(pos) : false;
+        }
+        const saved = caps.slice();
+        const ok = m(node.child, pos, p => {
+          if (node.kind === "group") {
+            caps[node.idx] = sub(node, pos, p);
+            rec({ i: node.start, end: node.end, j: pos, kind: "group",
+                  msg: "组 " + (node.name || node.idx) + " 捕获 " + JSON.stringify(caps[node.idx]) });
+          }
+          if (k(p)) return true;
+          return false;
+        });
+        if (!ok) {
+          caps.length = 0; caps.push(...saved);
+        }
+        return ok;
+      }
+
+      case "quant": {
+        const { min, max, lazy, child } = node;
+        function more(count, p) {
+          if (count >= min) {
+            rec({ i: node.start, end: node.end, j: p, kind: "quant",
+                  msg: "量词已重复 " + count + " 次" + (lazy ? "，先试着不收" : "") });
+            if (lazy) {
+              if (k(p)) return true;
+            }
+          }
+          if (count === max) return lazy ? k(p) : (count >= min ? k(p) : false);
+          const before = steps.length;
+          const res = m(child, p, q => {
+            if (q === p) return false;
+            return more(count + 1, q);
+          });
+          if (res) return true;
+          if (!lazy && count >= min) {
+            rec({ i: node.start, end: node.end, j: p, kind: "quant",
+                  msg: "重复 " + count + " 次后停下，交给后面的部分" });
+            return k(p);
+          }
+          if (!lazy && count < min) return false;
+          return false;
+        }
+        return more(0, pos);
+      }
+      default: throw new Error("未知节点 " + node.t);
+    }
+  }
+  return { m, steps, caps, get backtracks() { return backtracks; }, get overflow() { return overflow; } };
+}
+
+/* 主入口：返回 {ok, index, groups, steps, ...} */
+function debug(pattern, text, opts = {}) {
+  let ast;
+  try { ast = parsePattern(pattern); }
+  catch (e) { return { parseError: e.message }; }
+
+  const mt = makeMatcher(text, opts);
+  const starts = [];
+  let hit = null, endPos = -1;
+  try {
+    for (let s = 0; s <= text.length; s++) {
+      starts.push(s);
+      if (mt.m(ast, s, p => { endPos = p; return true; })) { hit = s; break; }
+    }
+  } catch (e) {
+    if (e && e.__overflow) {
+      return { overflow: true, steps: mt.steps, backtracks: mt.backtracks, ast };
+    }
+    throw e;
+  }
+  const steps = mt.steps.slice();
+  if (hit !== null) {
+    steps.push({ i: ast.start, end: ast.end, j: hit, kind: "done", msg: "整体匹配成功，起点 " + hit + "，终点 " + endPos });
+  } else {
+    steps.push({ i: ast.start, end: ast.end, j: text.length, kind: "done", msg: "从所有起点试完，整体匹配失败" });
+  }
+  return { ok: hit !== null, index: hit, end: endPos, groups: mt.caps.slice(1), steps, backtracks: mt.backtracks, ast };
+}
+/*ENGINE-END*/
+
+/* ============================================================
+   界面
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const DEFAULT_PATTERN = "a*ab";
+const DEFAULT_TEXT = "aaab";
+
+let result = null, cursor = 0, timer = null;
+
+function renderStat() {
+  if (!result) return;
+  if (result.parseError) {
+    $("stat").innerHTML = '<span class="bad">模式解析失败：' + esc(result.parseError) + "</span>";
+    return;
+  }
+  const n = result.steps.length;
+  const verdict = result.overflow
+    ? '<span class="bad">步数超过 ' + LIMIT + " 上限（很可能是灾难性回溯）</span>"
+    : result.ok
+      ? '<span class="ok">匹配成功</span>　起点 <b>' + result.index + "</b>"
+        + (result.groups && result.groups.length ? "　捕获：" + result.groups.map((g, i) =>
+            "<b>" + (i + 1) + "=" + esc(g ?? "") + "</b>").join(" ") : "")
+      : '<span class="bad">匹配失败</span>';
+  $("stat").innerHTML = '<div>' + verdict + "</div>"
+    + '<div>总步数 <b>' + n + "</b>　回溯次数 <b>" + result.backtracks + "</b>　文本长度 <b>"
+    + $("text").value.length + "</b></div>";
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function renderViews() {
+  const text = $("text").value;
+  const pat = $("pattern").value;
+  const st = result && result.steps[cursor];
+
+  // 文本
+  let th = "";
+  for (let j = 0; j <= text.length; j++) {
+    const ch = j < text.length ? text[j] : "";
+    let cls = "";
+    if (st && j === st.j) cls = "cur-txt";
+    const shown = ch === "\n" ? "<span class='dim'>⏎</span>\n" : esc(ch);
+    th += '<span class="' + cls + '" data-j="' + j + '">' + (ch === "" ? " " : shown) + "</span>";
+  }
+  $("textView").innerHTML = th;
+
+  // 模式
+  let ph = "";
+  for (let i = 0; i < pat.length; i++) {
+    let cls = "";
+    if (st && i >= st.i && i < (st.end ?? st.i + 1)) cls = "cur-pat";
+    ph += '<span class="' + cls + '" data-i="' + i + '">' + esc(pat[i]) + "</span>";
+  }
+  $("patView").innerHTML = ph;
+
+  // 步骤描述
+  $("stepDesc").innerHTML = st
+    ? '<span class="k-' + st.kind + '">第 ' + cursor + " 步 · " + st.kind + "</span>　" + esc(st.msg)
+      + '　<span class="muted small">（模式 ' + st.i + (st.end && st.end > st.i + 1 ? "–" + (st.end - 1) : "")
+      + "，文本 " + st.j + "）</span>"
+    : '<span class="muted">没有步骤</span>';
+
+  $("pos").textContent = (cursor + 1) + " / " + (result ? result.steps.length : 0);
+  $("seek").max = result ? Math.max(0, result.steps.length - 1) : 0;
+  $("seek").value = cursor;
+
+  // 步骤表高亮
+  const rows = $("stepRows").children;
+  for (let r = 0; r < rows.length; r++) rows[r].classList.toggle("sel", r === cursor);
+  if (rows[cursor] && $("steps").scrollTop !== undefined) {
+    const top = rows[cursor].offsetTop - $("steps").clientHeight / 2;
+    $("steps").scrollTop = Math.max(0, top);
+  }
+}
+
+function renderSteps() {
+  if (!result || !result.steps) { $("stepRows").innerHTML = ""; return; }
+  const MAXROWS = 3000;
+  const shown = result.steps.slice(0, MAXROWS);
+  let html = shown.map((s, idx) => {
+    const pat = $("pattern").value.slice(s.i, s.end ?? s.i + 1);
+    return '<tr data-r="' + idx + '"><td>' + idx + "</td><td>" + s.j + "</td>"
+      + '<td><span class="k-' + s.kind + '">' + s.kind + "</span> "
+      + esc(s.msg) + ' <code class="dim">' + esc(pat) + "</code></td></tr>";
+  }).join("");
+  if (result.steps.length > MAXROWS) {
+    html += '<tr><td colspan="3" class="muted">只渲染了前 ' + MAXROWS + " 条（共 "
+      + result.steps.length + " 条）。用下面的进度条仍可跳到任意一步。</td></tr>";
+  }
+  $("stepRows").innerHTML = html;
+  $("stepRows").querySelectorAll("tr[data-r]").forEach(tr => {
+    tr.addEventListener("click", () => { stop(); cursor = +tr.dataset.r; renderViews(); });
+  });
+}
+
+function run() {
+  const pattern = $("pattern").value;
+  const text = $("text").value;
+  result = debug(pattern, text, {
+    ignoreCase: $("f-i").checked, dotAll: $("f-s").checked, multiline: $("f-m").checked,
+  });
+  cursor = 0;
+  renderStat();
+  renderSteps();
+  renderViews();
+}
+
+function stop() { if (timer) { clearInterval(timer); timer = null; $("play").textContent = "▶ 播放"; } }
+
+$("run").addEventListener("click", () => { stop(); run(); });
+["pattern", "text"].forEach(id => $(id).addEventListener("input", () => { stop(); run(); }));
+["f-i", "f-s", "f-m"].forEach(id => $(id).addEventListener("change", () => { stop(); run(); }));
+
+$("first").addEventListener("click", () => { stop(); cursor = 0; renderViews(); });
+$("last").addEventListener("click", () => { stop(); cursor = Math.max(0, result.steps.length - 1); renderViews(); });
+$("prev").addEventListener("click", () => { stop(); cursor = Math.max(0, cursor - 1); renderViews(); });
+$("next").addEventListener("click", () => { stop(); cursor = Math.min(result.steps.length - 1, cursor + 1); renderViews(); });
+$("seek").addEventListener("input", e => { stop(); cursor = +e.target.value; renderViews(); });
+$("play").addEventListener("click", () => {
+  if (timer) { stop(); return; }
+  $("play").textContent = "⏸ 暂停";
+  timer = setInterval(() => {
+    cursor++;
+    if (cursor >= result.steps.length - 1) { cursor = result.steps.length - 1; stop(); }
+    renderViews();
+  }, 220);
+});
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  if (e.key === "ArrowRight") { stop(); cursor = Math.min(result.steps.length - 1, cursor + 1); renderViews(); }
+  if (e.key === "ArrowLeft") { stop(); cursor = Math.max(0, cursor - 1); renderViews(); }
+});
+
+document.querySelectorAll("[data-ex]").forEach(b => {
+  b.addEventListener("click", () => {
+    $("pattern").value = b.dataset.ex;
+    stop(); run();
+  });
+});
+
+$("pattern").value = DEFAULT_PATTERN;
+$("text").value = DEFAULT_TEXT;
+run();
+</script>
+</body>
+</html>
